@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TermoRack · Sala de servidores</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="barra">
+    <div class="marca">
+      <span class="logo">Termo<b>Rack</b></span>
+      <span class="sub">Sala de servidores · sala1 · Grupo 12</span>
+    </div>
+    <div class="estado-general" id="estado-general" data-estado="sin_datos">
+      <span class="punto"></span><span id="estado-general-texto">Conectando...</span>
+    </div>
+    <div class="meta">
+      <span id="actualizado">-</span>
+      <span class="ia">IA: {{ backend }} · {{ modelo }}</span>
+    </div>
+  </header>
+
+  <main class="contenido">
+    <section class="col-principal">
+      <div class="panel escenarios">
+        <div class="panel-titulo">
+          <h2>Escenario simulado</h2>
+          <span class="nota" id="modo-actual">-</span>
+        </div>
+        <div class="botones">
+          <button data-modo="normal">Operación normal</button>
+          <button data-modo="falla_aire" class="peligro">Falla del aire acondicionado</button>
+          <button data-modo="sobrecarga_rack02" class="aviso">Sobrecarga en rack-02</button>
+        </div>
+      </div>
+
+      <div class="racks" id="racks">
+        <p class="vacio">Esperando lecturas de los sensores IoT...</p>
+      </div>
+
+      <div class="leyenda">
+        <span data-estado="normal">Normal 18–27 °C</span>
+        <span data-estado="en_riesgo">En riesgo: llegará a 27 °C en ≤10 min</span>
+        <span data-estado="alerta">Alerta 27–32 °C</span>
+        <span data-estado="critico">Crítico &gt;32 °C</span>
+        <span class="fuente">Umbrales: ASHRAE, equipos clase A1</span>
+      </div>
+
+      <div class="panel">
+        <div class="panel-titulo"><h2>Incidentes</h2><span class="nota">Se abren y cierran automáticamente</span></div>
+        <table class="tabla">
+          <thead><tr><th>#</th><th>Rack</th><th>Nivel</th><th>Inicio</th><th>Duración</th><th>Máx.</th><th>Ticket</th><th></th></tr></thead>
+          <tbody id="incidentes"><tr><td colspan="8" class="vacio">Sin incidentes</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <aside class="panel chat">
+      <div class="panel-titulo"><h2>TermoRack Assistant</h2><span class="nota">OpenAI + datos IoT en vivo</span></div>
+      <div class="mensajes" id="mensajes">
+        <div class="msg bot">Hola, soy el asistente de la sala de servidores. Pregúntame por el estado de los racks, el historial, los incidentes, o pídeme crear un ticket.</div>
+      </div>
+      <div class="sugerencias" id="sugerencias">
+        <button>¿Cómo está la sala?</button>
+        <button>¿Qué rack está en riesgo y por qué?</button>
+        <button>Historial del rack 2 en los últimos 15 minutos</button>
+        <button>Genera el informe del incidente abierto</button>
+        <button>Crea un ticket para el incidente</button>
+      </div>
+      <form id="form-chat" class="entrada">
+        <input id="texto" type="text" placeholder="Escribe tu consulta..." autocomplete="off" maxlength="2000">
+        <button type="submit" id="enviar">Enviar</button>
+      </form>
+    </aside>
+  </main>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,109 @@
+# TermoRack - Proyecto Final HDP TIC - Grupo 12
+# Levantar todo:        docker compose up -d --build
+# Con n8n (opcional):   docker compose --profile rpa up -d --build
+# Detener:              docker compose down          (agregar -v para borrar datos)
+
+name: termorack
+
+services:
+  # Broker MQTT (el mismo EMQX de la TA3). Los usuarios se crean solos desde emqx/auth-bootstrap.csv
+  emqx:
+    image: emqx/emqx:latest            # en la TA3 se probó la versión 6.3.1
+    container_name: termorack_emqx
+    restart: unless-stopped
+    environment:
+      EMQX_DASHBOARD__DEFAULT_USERNAME: admin
+      EMQX_DASHBOARD__DEFAULT_PASSWORD: ${EMQX_DASHBOARD_PASS:-Grupo12_Admin2026}
+      EMQX_AUTHENTICATION__1__MECHANISM: password_based
+      EMQX_AUTHENTICATION__1__BACKEND: built_in_database
+      EMQX_AUTHENTICATION__1__USER_ID_TYPE: username
+      EMQX_AUTHENTICATION__1__PASSWORD_HASH_ALGORITHM__NAME: sha256
+      EMQX_AUTHENTICATION__1__PASSWORD_HASH_ALGORITHM__SALT_POSITION: suffix
+      EMQX_AUTHENTICATION__1__BOOTSTRAP_FILE: /opt/emqx/etc/auth-bootstrap.csv
+      EMQX_AUTHENTICATION__1__BOOTSTRAP_TYPE: plain
+    volumes:
+      - ./emqx/auth-bootstrap.csv:/opt/emqx/etc/auth-bootstrap.csv:ro
+      - emqx_data:/opt/emqx/data
+    ports:
+      # Puertos del host distintos a los de la TA3 (1883/18083) para que ambos convivan
+      - "127.0.0.1:1884:1883"      # MQTT (para MQTTX: localhost:1884)
+      - "127.0.0.1:18084:18083"    # panel de EMQX: http://localhost:18084
+    healthcheck:
+      test: ["CMD", "/opt/emqx/bin/emqx", "ctl", "status"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  # Nodo IoT: 3 racks simulados (evolución de nodo_iot.py de la TA3)
+  sensores:
+    build: ./sensores
+    image: termorack-sensores:local
+    container_name: termorack_sensores
+    restart: unless-stopped
+    environment:
+      MQTT_HOST: emqx
+      MQTT_USER: nodo_iot
+      MQTT_PASS: ${MQTT_NODO_PASS:-Grupo12_Iot2026}
+      INTERVALO_SEGUNDOS: ${INTERVALO_SEGUNDOS:-5}
+    depends_on:
+      emqx:
+        condition: service_healthy
+
+  # API: ingesta MQTT, reglas ASHRAE, incidentes y REST (la consumen la web y Unity)
+  api:
+    build: ./api
+    image: termorack-api:local
+    container_name: termorack_api
+    restart: unless-stopped
+    environment:
+      MQTT_HOST: emqx
+      MQTT_USER: api_termorack
+      MQTT_PASS: ${MQTT_API_PASS:-Grupo12_Api2026}
+      WEBHOOK_URL: ${WEBHOOK_URL:-}
+      TZ_APP: America/Lima
+    volumes:
+      - api_data:/data
+    ports:
+      - "8000:8000"                # abierto a la red local para que un Quest pueda leerla
+    depends_on:
+      emqx:
+        condition: service_healthy
+
+  # Panel web + asistente de IA (evolución de la TA1-TA2, ahora con OpenAI)
+  asistente:
+    build: ./asistente
+    image: termorack-asistente:local
+    container_name: termorack_asistente
+    restart: unless-stopped
+    environment:
+      API_URL: http://api:8000
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+      MODO_IA: ${MODO_IA:-auto}
+      TZ_APP: America/Lima
+    ports:
+      - "127.0.0.1:5050:5000"      # panel web: http://localhost:5050 (el 5000 suele estar ocupado)
+    depends_on:
+      api:
+        condition: service_healthy
+
+  # OPCIONAL (cuarto eje, RPA): n8n para alertas por Telegram/correo. Solo con --profile rpa
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: termorack_n8n
+    profiles: ["rpa"]
+    restart: unless-stopped
+    environment:
+      GENERIC_TIMEZONE: America/Lima
+      TZ: America/Lima
+    ports:
+      - "127.0.0.1:5678:5678"
+    volumes:
+      - n8n_data:/home/node/.n8n
+
+volumes:
+  emqx_data:
+  api_data:
+  n8n_data:

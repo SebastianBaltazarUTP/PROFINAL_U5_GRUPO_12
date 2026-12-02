@@ -1,0 +1,4 @@
+user_id,password,is_superuser
+nodo_iot,Grupo12_Iot2026,false
+api_termorack,Grupo12_Api2026,false
+monitor_mqttx,Grupo12_Mqttx2026,false
